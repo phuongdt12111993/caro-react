@@ -211,25 +211,39 @@ export const Board = () => {
     // Màn hình chọn chế độ chơi ban đầu
     if (!mode || (mode === 'online' && !joinedRoom)) {
         return (
-            <div style={{ padding: 20 }}>
-                <div style={{ marginBottom: 16 }}>
-                    <button onClick={startOffline}>
+            <div className="container mt-4" style={{ maxWidth: 420 }}>
+                <div className="card p-4 shadow-sm">
+                    <h4 className="mb-3 text-center">Cờ Caro</h4>
+
+                    <button
+                        className="btn btn-primary w-100 mb-3"
+                        onClick={startOffline}
+                    >
                         Chơi 2 người trên 1 máy (Offline)
                     </button>
-                </div>
 
-                <hr style={{ margin: '16px 0' }} />
+                    <hr />
 
-                <div>
-                    <button onClick={createRoom}>Tạo phòng Online (Cầm X)</button>
-                    <div style={{ marginTop: 12 }}>
+                    <button
+                        className="btn btn-success w-100 mb-3"
+                        onClick={createRoom}
+                    >
+                        Tạo phòng Online (Cầm X)
+                    </button>
+
+                    <div className="input-group">
                         <input
+                            type="text"
+                            className="form-control"
                             placeholder="Nhập mã phòng..."
                             value={roomId}
                             onChange={(e) => setRoomId(e.target.value)}
                         />
-                        <button onClick={joinRoom} style={{ marginLeft: 8 }}>
-                            Vào phòng Online (Cầm O)
+                        <button
+                            className="btn btn-outline-success"
+                            onClick={joinRoom}
+                        >
+                            Vào phòng (Cầm O)
                         </button>
                     </div>
                 </div>
@@ -237,32 +251,42 @@ export const Board = () => {
         );
     }
 
+    // Màn hình đang chơi
     return (
-        <div>
-            <div style={{ marginBottom: 10 }}>
-                <button onClick={backToMenu} style={{ marginRight: 12 }}>
+        <div className="p-3">
+            <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
+                <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={backToMenu}
+                >
                     ← Đổi chế độ
                 </button>
 
                 {mode === 'offline' ? (
-                    <>
-                        <strong>Chế độ: 2 người trên 1 máy</strong> |{' '}
-                        {winner ? `🎉 Người thắng: ${winner}` : `Lượt hiện tại: ${xIsNext ? 'X' : 'O'}`}
-                    </>
-                ) : (
-                    <>
-                        <strong>Phòng: {joinedRoom}</strong> | Bạn cầm quân: <strong>{myRole}</strong> |{' '}
+                    <span className="badge bg-light text-dark border fs-6 py-2 px-3">
+                        Chế độ: 2 người trên 1 máy |{' '}
                         {winner
                             ? `🎉 Người thắng: ${winner}`
-                            : `Lượt hiện tại: ${xIsNext ? 'X' : 'O'} ${
+                            : `Lượt hiện tại: ${xIsNext ? 'X' : 'O'}`}
+                    </span>
+                ) : (
+                    <span className="badge bg-light text-dark border fs-6 py-2 px-3">
+                        Phòng: <strong className="text-primary">{joinedRoom}</strong> | Bạn cầm:{' '}
+                        <strong>{myRole}</strong> |{' '}
+                        {winner
+                            ? `🎉 Người thắng: ${winner}`
+                            : `Lượt: ${xIsNext ? 'X' : 'O'} ${
                                 (xIsNext && myRole === 'X') || (!xIsNext && myRole === 'O')
                                     ? '(Lượt của bạn)'
                                     : '(Chờ đối thủ...)'
                             }`}
-                    </>
+                    </span>
                 )}
 
-                <button onClick={resetBoard} style={{ marginLeft: 12 }}>
+                <button
+                    className="btn btn-danger btn-sm fw-bold"
+                    onClick={resetBoard}
+                >
                     Reset
                 </button>
             </div>
