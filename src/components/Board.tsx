@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { doc, setDoc, onSnapshot, updateDoc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 import { Square } from './Square.tsx';
 
 function calculateWinner(
@@ -13,7 +15,6 @@ function calculateWinner(
     const numCols = squares[0].length;
     const winCount = 4;
 
-    // 4 trục hướng: Ngang, Dọc, Chéo chính, Chéo phụ
     const directions = [
         [0, 1],
         [1, 0],
@@ -22,40 +23,24 @@ function calculateWinner(
     ];
 
     for (const [dr, dc] of directions) {
-        let count = 1; // Tính sẵn ô vừa đánh là 1
+        let count = 1;
 
-        // 1. Đếm tiến về phía trước (+dr, +dc)
         let r = lastRow + dr;
         let c = lastCol + dc;
-        while (
-            r >= 0 &&
-            r < numRows &&
-            c >= 0 &&
-            c < numCols &&
-            squares[r][c] === player
-            ) {
+        while (r >= 0 && r < numRows && c >= 0 && c < numCols && squares[r][c] === player) {
             count++;
             r += dr;
             c += dc;
         }
 
-        // 2. Đếm lùi về phía sau (-dr, -dc)
         r = lastRow - dr;
         c = lastCol - dc;
-        while (
-            r >= 0 &&
-            r < numRows &&
-            c >= 0 &&
-            c < numCols &&
-            squares[r][c] === player
-            ) {
+        while (r >= 0 && r < numRows && c >= 0 && c < numCols && squares[r][c] === player) {
             count++;
             r -= dr;
             c -= dc;
         }
 
-        // Tổng 2 đầu >= 4 là thắng
-        console.log(count + " " + winCount)
         if (count >= winCount) {
             return player;
         }
@@ -64,37 +49,214 @@ function calculateWinner(
     return null;
 }
 
-export const Board = ()=> {
-    const maxRow =  55;
-    const maxCol =  55;
-    const [squares, setSquares] = useState<(string | null)[][]>(() =>
-        Array.from({ length: maxRow }, () => Array(maxCol).fill(null))
-    );
-    const [xIsNext, setXIsNext] = useState<boolean>(true);
+const maxRow = 55;
+const maxCol = 55;
+const createEmptyBoard = () => Array.from({ length: maxRow }, () => Array(maxCol).fill(null));
 
-    const handleClick = (rowIndex, colIndex) => {
-        if (squares[rowIndex][colIndex]) return;
-        const nextSquares = squares.map((row, rIdx) => {
-            if (rIdx !== rowIndex) return row;
-            return row.map((cell, cIdx) =>
-                cIdx === colIndex ? (xIsNext ? 'X' : 'O') : cell
-            );
+export const Board = () => {
+    const [squares, setSquares] = useState<(string | null)[][]>(createEmptyBoard);
+    const [xIsNext, setXIsNext] = useState<boolean>(true);
+    const [winner, setWinner] = useState<string | null>(null);
+
+    // Chế độ chơi: null (chưa chọn), 'offline' (1 máy), 'online' (2 máy)
+    const [mode, setMode] = useState<'offline' | 'online' | null>(null);
+
+    // State quản lý phòng chơi online
+    const [roomId, setRoomId] = useState<string>('');
+    const [joinedRoom, setJoinedRoom] = useState<string | null>(null);
+    const [myRole, setMyRole] = useState<'X' | 'O' | null>(null);
+
+    // Lắng nghe dữ liệu bàn cờ từ Firebase khi ở chế độ Online
+    useEffect(() => {
+        if (mode !== 'online' || !joinedRoom) return;
+
+        const roomRef = doc(db, 'rooms', joinedRoom);
+        const unsubscribe = onSnapshot(roomRef, (snapshot) => {
+            if (snapshot.exists()) {
+                const data = snapshot.data();
+                setSquares(JSON.parse(data.board));
+                setXIsNext(data.xIsNext);
+                setWinner(data.winner);
+            }
         });
 
-        setSquares(nextSquares);
-        setXIsNext(!xIsNext);
-        const  r = calculateWinner(nextSquares, rowIndex, colIndex);
-        if (r) alert(r + " is the winner!");
-    }
+        return () => unsubscribe();
+    }, [mode, joinedRoom]);
 
-    const resetBoard = () => {
-        setSquares(Array.from({ length: maxRow }, () => Array(maxCol).fill(null)));
+    // Bắt đầu chế độ Offline (2 người trên 1 máy)
+    const startOffline = () => {
+        setMode('offline');
+        setSquares(createEmptyBoard());
         setXIsNext(true);
+        setWinner(null);
     };
+
+    // Tạo phòng Online mới (Người tạo cầm quân X)
+    const createRoom = async () => {
+        const newRoomId = Math.random().toString(36).substring(2, 7).toUpperCase();
+        const roomRef = doc(db, 'rooms', newRoomId);
+
+        await setDoc(roomRef, {
+            board: JSON.stringify(createEmptyBoard()),
+            xIsNext: true,
+            winner: null,
+        });
+
+        setMode('online');
+        setRoomId(newRoomId);
+        setJoinedRoom(newRoomId);
+        setMyRole('X');
+    };
+
+    // Tham gia phòng Online có sẵn (Người vào sau cầm quân O)
+    const joinRoom = async () => {
+        if (!roomId.trim()) return;
+        const cleanId = roomId.trim().toUpperCase();
+        const roomRef = doc(db, 'rooms', cleanId);
+        const snap = await getDoc(roomRef);
+
+        if (!snap.exists()) {
+            alert('Không tìm thấy mã phòng này!');
+            return;
+        }
+
+        setMode('online');
+        setJoinedRoom(cleanId);
+        setMyRole('O');
+    };
+
+    const handleClick = async (rowIndex: number, colIndex: number) => {
+        if (winner || squares[rowIndex][colIndex]) return;
+
+        // Xử lý nếu đang chơi Offline (1 máy)
+        if (mode === 'offline') {
+            const nextSquares = squares.map((row, rIdx) => {
+                if (rIdx !== rowIndex) return row;
+                return row.map((cell, cIdx) =>
+                    cIdx === colIndex ? (xIsNext ? 'X' : 'O') : cell
+                );
+            });
+
+            const newWinner = calculateWinner(nextSquares, rowIndex, colIndex);
+            setSquares(nextSquares);
+            setXIsNext(!xIsNext);
+            if (newWinner) {
+                setWinner(newWinner);
+            }
+            return;
+        }
+
+        // Xử lý nếu đang chơi Online (2 máy)
+        if (mode === 'online' && joinedRoom) {
+            const isMyTurn = (xIsNext && myRole === 'X') || (!xIsNext && myRole === 'O');
+            if (!isMyTurn) return;
+
+            const nextSquares = squares.map((row, rIdx) => {
+                if (rIdx !== rowIndex) return row;
+                return row.map((cell, cIdx) =>
+                    cIdx === colIndex ? (xIsNext ? 'X' : 'O') : cell
+                );
+            });
+
+            const newWinner = calculateWinner(nextSquares, rowIndex, colIndex);
+
+            const roomRef = doc(db, 'rooms', joinedRoom);
+            await updateDoc(roomRef, {
+                board: JSON.stringify(nextSquares),
+                xIsNext: !xIsNext,
+                winner: newWinner,
+            });
+        }
+    };
+
+    const resetBoard = async () => {
+        if (mode === 'offline') {
+            setSquares(createEmptyBoard());
+            setXIsNext(true);
+            setWinner(null);
+            return;
+        }
+
+        if (mode === 'online' && joinedRoom) {
+            const roomRef = doc(db, 'rooms', joinedRoom);
+            await updateDoc(roomRef, {
+                board: JSON.stringify(createEmptyBoard()),
+                xIsNext: true,
+                winner: null,
+            });
+        }
+    };
+
+    // Quay lại màn hình chọn chế độ
+    const backToMenu = () => {
+        setMode(null);
+        setJoinedRoom(null);
+        setMyRole(null);
+        setRoomId('');
+        setSquares(createEmptyBoard());
+        setXIsNext(true);
+        setWinner(null);
+    };
+
+    // Màn hình chọn chế độ chơi ban đầu
+    if (!mode || (mode === 'online' && !joinedRoom)) {
+        return (
+            <div style={{ padding: 20 }}>
+                <div style={{ marginBottom: 16 }}>
+                    <button onClick={startOffline}>
+                        Chơi 2 người trên 1 máy (Offline)
+                    </button>
+                </div>
+
+                <hr style={{ margin: '16px 0' }} />
+
+                <div>
+                    <button onClick={createRoom}>Tạo phòng Online (Cầm X)</button>
+                    <div style={{ marginTop: 12 }}>
+                        <input
+                            placeholder="Nhập mã phòng..."
+                            value={roomId}
+                            onChange={(e) => setRoomId(e.target.value)}
+                        />
+                        <button onClick={joinRoom} style={{ marginLeft: 8 }}>
+                            Vào phòng Online (Cầm O)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div>
-            <button onClick={resetBoard}>Reset</button>
+            <div style={{ marginBottom: 10 }}>
+                <button onClick={backToMenu} style={{ marginRight: 12 }}>
+                    ← Đổi chế độ
+                </button>
+
+                {mode === 'offline' ? (
+                    <>
+                        <strong>Chế độ: 2 người trên 1 máy</strong> |{' '}
+                        {winner ? `🎉 Người thắng: ${winner}` : `Lượt hiện tại: ${xIsNext ? 'X' : 'O'}`}
+                    </>
+                ) : (
+                    <>
+                        <strong>Phòng: {joinedRoom}</strong> | Bạn cầm quân: <strong>{myRole}</strong> |{' '}
+                        {winner
+                            ? `🎉 Người thắng: ${winner}`
+                            : `Lượt hiện tại: ${xIsNext ? 'X' : 'O'} ${
+                                (xIsNext && myRole === 'X') || (!xIsNext && myRole === 'O')
+                                    ? '(Lượt của bạn)'
+                                    : '(Chờ đối thủ...)'
+                            }`}
+                    </>
+                )}
+
+                <button onClick={resetBoard} style={{ marginLeft: 12 }}>
+                    Reset
+                </button>
+            </div>
+
             {squares.map((row, rowIndex) => (
                 <div key={rowIndex} className="board-row">
                     {row.map((cell, colIndex) => (
@@ -107,5 +269,5 @@ export const Board = ()=> {
                 </div>
             ))}
         </div>
-    )
-}
+    );
+};
