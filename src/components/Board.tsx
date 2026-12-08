@@ -65,8 +65,8 @@ function calculateWinner(
 }
 
 export const Board = ()=> {
-    const maxRow =  10;
-    const maxCol =  8;
+    const maxRow =  56;
+    const maxCol =  56;
     const [squares, setSquares] = useState<(string | null)[][]>(() =>
         Array.from({ length: maxRow }, () => Array(maxCol).fill(null))
     );
