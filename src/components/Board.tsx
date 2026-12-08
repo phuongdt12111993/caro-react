@@ -11,8 +11,9 @@ function calculateWinner(
     const player = squares[lastRow][lastCol];
     if (!player) return null;
 
-    const numRows = squares.length;
-    const numCols = squares[0].length;
+    const opponent = player === 'X' ? 'O' : 'X';
+    const maxRow = squares.length;
+    const maxCol = squares[0].length;
     const winCount = 4;
 
     const directions = [
@@ -25,23 +26,32 @@ function calculateWinner(
     for (const [dr, dc] of directions) {
         let count = 1;
 
-        let r = lastRow + dr;
-        let c = lastCol + dc;
-        while (r >= 0 && r < numRows && c >= 0 && c < numCols && squares[r][c] === player) {
+        // 1. Đếm tiến về phía trước (+dr, +dc)
+        let r1 = lastRow + dr;
+        let c1 = lastCol + dc;
+        while (r1 >= 0 && r1 < maxRow && c1 >= 0 && c1 < maxCol && squares[r1][c1] === player) {
             count++;
-            r += dr;
-            c += dc;
+            r1 += dr;
+            c1 += dc;
         }
+        // Kiểm tra đầu tiến có bị quân đối thủ chặn không
+        const isBlockedForward =
+            r1 >= 0 && r1 < maxRow && c1 >= 0 && c1 < maxCol && squares[r1][c1] === opponent;
 
-        r = lastRow - dr;
-        c = lastCol - dc;
-        while (r >= 0 && r < numRows && c >= 0 && c < numCols && squares[r][c] === player) {
+        // 2. Đếm lùi về phía sau (-dr, -dc)
+        let r2 = lastRow - dr;
+        let c2 = lastCol - dc;
+        while (r2 >= 0 && r2 < maxRow && c2 >= 0 && c2 < maxCol && squares[r2][c2] === player) {
             count++;
-            r -= dr;
-            c -= dc;
+            r2 -= dr;
+            c2 -= dc;
         }
+        // Kiểm tra đầu lùi có bị quân đối thủ chặn không
+        const isBlockedBackward =
+            r2 >= 0 && r2 < maxRow && c2 >= 0 && c2 < maxCol && squares[r2][c2] === opponent;
 
-        if (count >= winCount) {
+        // Chỉ thắng khi đủ 4 ô VÀ không bị đối thủ chặn ở bất kỳ đầu nào
+        if (count >= winCount && !isBlockedForward && !isBlockedBackward) {
             return player;
         }
     }
@@ -49,7 +59,7 @@ function calculateWinner(
     return null;
 }
 
-const maxRow = 55;
+const maxRow = 25;
 const maxCol = 55;
 const createEmptyBoard = () => Array.from({ length: maxRow }, () => Array(maxCol).fill(null));
 

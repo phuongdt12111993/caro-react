@@ -88,3 +88,13 @@ body {
 .game-info {
   margin-left: 20px;
 }
+
+.color-x {
+  background-color: darkgray;
+  color: blue;
+}
+
+.color-o {
+  background-color: khaki;
+  color: red;
+}
