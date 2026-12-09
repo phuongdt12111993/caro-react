@@ -49,11 +49,19 @@ ul {
 /* Khung bao ngoài bàn cờ để cuộn mượt trên mọi thiết bị */
 .board-wrapper {
   width: 100%;
-  overflow: auto;
+  max-width: 100vw;
+  overflow-x: auto;
   border: 1px solid #ccc;
   border-radius: 6px;
   -webkit-overflow-scrolling: touch;
-  background-color: #f8f9fa;
+
+  /* Ẩn thanh cuộn nhưng vẫn cho phép vuốt/cuộn bình thường */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.board-wrapper::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 /* Dùng flex + nowrap để 55 ô trên 1 hàng không bao giờ bị rớt xuống dòng */
