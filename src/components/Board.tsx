@@ -253,25 +253,34 @@ export const Board = () => {
 
     // Màn hình đang chơi
     return (
-        <div className="p-3">
-            <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
-                <button
-                    className="btn btn-secondary btn-sm"
-                    onClick={backToMenu}
-                >
-                    ← Đổi chế độ
-                </button>
+        <div className="p-2 p-md-3">
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 mb-md-3">
+                <div className="d-flex align-items-center flex-wrap gap-2">
+                    <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={backToMenu}
+                    >
+                        ← Đổi chế độ
+                    </button>
+
+                    <button
+                        className="btn btn-danger btn-sm fw-bold"
+                        onClick={resetBoard}
+                    >
+                        Reset
+                    </button>
+                </div>
 
                 {mode === 'offline' ? (
-                    <span className="badge bg-light text-dark border fs-6 py-2 px-3">
-                        Chế độ: 2 người trên 1 máy |{' '}
+                    <span className="badge bg-light text-dark border fs-6 py-2 px-3 status-badge">
+                        Offline |{' '}
                         {winner
                             ? `🎉 Người thắng: ${winner}`
                             : `Lượt hiện tại: ${xIsNext ? 'X' : 'O'}`}
                     </span>
                 ) : (
-                    <span className="badge bg-light text-dark border fs-6 py-2 px-3">
-                        Phòng: <strong className="text-primary">{joinedRoom}</strong> | Bạn cầm:{' '}
+                    <span className="badge bg-light text-dark border fs-6 py-2 px-3 status-badge">
+                        Phòng: <strong className="text-primary">{joinedRoom}</strong> | Cầm:{' '}
                         <strong>{myRole}</strong> |{' '}
                         {winner
                             ? `🎉 Người thắng: ${winner}`
@@ -282,26 +291,21 @@ export const Board = () => {
                             }`}
                     </span>
                 )}
-
-                <button
-                    className="btn btn-danger btn-sm fw-bold"
-                    onClick={resetBoard}
-                >
-                    Reset
-                </button>
             </div>
 
-            {squares.map((row, rowIndex) => (
-                <div key={rowIndex} className="board-row">
-                    {row.map((cell, colIndex) => (
-                        <Square
-                            key={colIndex}
-                            value={cell}
-                            onSquareClick={() => handleClick(rowIndex, colIndex)}
-                        />
-                    ))}
-                </div>
-            ))}
+            <div className="board-wrapper">
+                {squares.map((row, rowIndex) => (
+                    <div key={rowIndex} className="board-row">
+                        {row.map((cell, colIndex) => (
+                            <Square
+                                key={colIndex}
+                                value={cell}
+                                onSquareClick={() => handleClick(rowIndex, colIndex)}
+                            />
+                        ))}
+                    </div>
+                ))}
+            </div>
         </div>
     );
 };

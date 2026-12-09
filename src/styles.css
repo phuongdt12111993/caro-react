@@ -46,40 +46,48 @@ ul {
   padding-inline-start: 20px;
 }
 
-* {
-  box-sizing: border-box;
+/* Khung bao ngoài bàn cờ để cuộn mượt trên mọi thiết bị */
+.board-wrapper {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  -webkit-overflow-scrolling: touch;
+  background-color: #f8f9fa;
 }
 
-body {
-  font-family: sans-serif;
-  margin: 20px;
-  padding: 0;
+/* Dùng flex + nowrap để 55 ô trên 1 hàng không bao giờ bị rớt xuống dòng */
+.board-row {
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
 }
 
 .square {
   background: #fff;
   border: 1px solid #999;
-  float: left;
   font-size: 24px;
   font-weight: bold;
   line-height: 34px;
   height: 34px;
+  width: 34px;
   margin-right: -1px;
   margin-top: -1px;
   padding: 0;
   text-align: center;
-  width: 34px;
+  flex-shrink: 0;
+  user-select: none;
+  cursor: pointer;
 }
 
-.board-row:after {
-  clear: both;
-  content: '';
-  display: table;
+.square:hover {
+  background-color: #f1f3f5;
 }
 
 .status {
   margin-bottom: 10px;
 }
+
 .game {
   display: flex;
   flex-direction: row;
@@ -97,4 +105,58 @@ body {
 .color-o {
   background-color: khaki;
   color: red;
+}
+
+/* ================= RESPONSIVE ================= */
+
+/* Máy tính bảng (Tablet: <= 992px) */
+@media (max-width: 992px) {
+  body {
+    margin: 10px;
+  }
+
+  .game {
+    flex-direction: column;
+  }
+
+  .game-info {
+    margin-left: 0;
+    margin-top: 16px;
+  }
+
+  .board-wrapper {
+    max-height: 75vh;
+  }
+
+  .square {
+    width: 30px;
+    height: 30px;
+    line-height: 30px;
+    font-size: 20px;
+  }
+}
+
+/* Điện thoại (Mobile: <= 576px) */
+@media (max-width: 576px) {
+  body {
+    margin: 6px;
+  }
+
+  .board-wrapper {
+    max-height: 72vh;
+  }
+
+  .square {
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    font-size: 18px;
+  }
+
+  .status-badge {
+    font-size: 13px !important;
+    white-space: normal !important;
+    text-align: left;
+    line-height: 1.4;
+  }
 }
