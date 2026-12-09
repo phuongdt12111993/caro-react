@@ -51,7 +51,7 @@ function calculateWinner(
             r2 >= 0 && r2 < maxRow && c2 >= 0 && c2 < maxCol && squares[r2][c2] === opponent;
 
         // Chỉ thắng khi đủ 4 ô VÀ không bị đối thủ chặn ở bất kỳ đầu nào
-        if (count >= winCount && !isBlockedForward && !isBlockedBackward) {
+        if (count >= 5 || (count === 4 && !isBlockedForward && !isBlockedBackward)) {
             return player;
         }
     }
