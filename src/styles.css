@@ -46,6 +46,14 @@ ul {
   padding-inline-start: 20px;
 }
 
+.game-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;  /* Fallback cho trình duyệt cũ */
+  height: 100dvh; /* Chuẩn cho Safari trên iPhone */
+  overflow: hidden;
+}
+
 /* Khung bao ngoài bàn cờ để cuộn mượt trên mọi thiết bị */
 .board-wrapper {
   width: 100%;

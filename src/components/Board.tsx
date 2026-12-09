@@ -253,7 +253,7 @@ export const Board = () => {
 
     // Màn hình đang chơi
     return (
-        <div className="p-2 p-md-3">
+        <div className="game-container p-2 p-md-3">
             <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 mb-md-3">
                 <div className="d-flex align-items-center flex-wrap gap-2">
                     <button
