@@ -3,38 +3,43 @@ import { doc, setDoc, onSnapshot, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Square } from './Square.tsx';
 
+interface WinResult {
+    winner: string;
+    line: [number, number][];
+}
+
 function calculateWinner(
     squares: (string | null)[][],
     lastRow: number,
     lastCol: number
-): string | null {
+): WinResult | null {
     const player = squares[lastRow][lastCol];
     if (!player) return null;
 
     const opponent = player === 'X' ? 'O' : 'X';
     const maxRow = squares.length;
     const maxCol = squares[0].length;
-    const winCount = 4;
 
     const directions = [
-        [0, 1],
-        [1, 0],
-        [1, 1],
-        [1, -1],
+        [0, 1],  // Ngang
+        [1, 0],  // Dọc
+        [1, 1],  // Chéo chính (\)
+        [1, -1], // Chéo phụ (/)
     ];
 
     for (const [dr, dc] of directions) {
         let count = 1;
+        const line: [number, number][] = [[lastRow, lastCol]];
 
         // 1. Đếm tiến về phía trước (+dr, +dc)
         let r1 = lastRow + dr;
         let c1 = lastCol + dc;
         while (r1 >= 0 && r1 < maxRow && c1 >= 0 && c1 < maxCol && squares[r1][c1] === player) {
+            line.push([r1, c1]);
             count++;
             r1 += dr;
             c1 += dc;
         }
-        // Kiểm tra đầu tiến có bị quân đối thủ chặn không
         const isBlockedForward =
             r1 >= 0 && r1 < maxRow && c1 >= 0 && c1 < maxCol && squares[r1][c1] === opponent;
 
@@ -42,17 +47,17 @@ function calculateWinner(
         let r2 = lastRow - dr;
         let c2 = lastCol - dc;
         while (r2 >= 0 && r2 < maxRow && c2 >= 0 && c2 < maxCol && squares[r2][c2] === player) {
+            line.push([r2, c2]);
             count++;
             r2 -= dr;
             c2 -= dc;
         }
-        // Kiểm tra đầu lùi có bị quân đối thủ chặn không
         const isBlockedBackward =
             r2 >= 0 && r2 < maxRow && c2 >= 0 && c2 < maxCol && squares[r2][c2] === opponent;
 
-        // Chỉ thắng khi đủ 4 ô VÀ không bị đối thủ chặn ở bất kỳ đầu nào
+        // Thắng khi có >= 5 quân liên tiếp, HOẶC đúng 4 quân liên tiếp thoáng cả 2 đầu
         if (count >= 5 || (count === 4 && !isBlockedForward && !isBlockedBackward)) {
-            return player;
+            return { winner: player, line };
         }
     }
 
@@ -67,16 +72,14 @@ export const Board = () => {
     const [squares, setSquares] = useState<(string | null)[][]>(createEmptyBoard);
     const [xIsNext, setXIsNext] = useState<boolean>(true);
     const [winner, setWinner] = useState<string | null>(null);
+    const [winningLine, setWinningLine] = useState<[number, number][]>([]);
 
-    // Chế độ chơi: null (chưa chọn), 'offline' (1 máy), 'online' (2 máy)
     const [mode, setMode] = useState<'offline' | 'online' | null>(null);
-
-    // State quản lý phòng chơi online
     const [roomId, setRoomId] = useState<string>('');
     const [joinedRoom, setJoinedRoom] = useState<string | null>(null);
     const [myRole, setMyRole] = useState<'X' | 'O' | null>(null);
 
-    // Lắng nghe dữ liệu bàn cờ từ Firebase khi ở chế độ Online
+    // Lắng nghe dữ liệu bàn cờ + danh sách ô thắng từ Firebase
     useEffect(() => {
         if (mode !== 'online' || !joinedRoom) return;
 
@@ -87,21 +90,21 @@ export const Board = () => {
                 setSquares(JSON.parse(data.board));
                 setXIsNext(data.xIsNext);
                 setWinner(data.winner);
+                setWinningLine(data.winningLine ? JSON.parse(data.winningLine) : []);
             }
         });
 
         return () => unsubscribe();
     }, [mode, joinedRoom]);
 
-    // Bắt đầu chế độ Offline (2 người trên 1 máy)
     const startOffline = () => {
         setMode('offline');
         setSquares(createEmptyBoard());
         setXIsNext(true);
         setWinner(null);
+        setWinningLine([]);
     };
 
-    // Tạo phòng Online mới (Người tạo cầm quân X)
     const createRoom = async () => {
         const newRoomId = Math.random().toString(36).substring(2, 7).toUpperCase();
         const roomRef = doc(db, 'rooms', newRoomId);
@@ -110,6 +113,7 @@ export const Board = () => {
             board: JSON.stringify(createEmptyBoard()),
             xIsNext: true,
             winner: null,
+            winningLine: JSON.stringify([]),
         });
 
         setMode('online');
@@ -118,7 +122,6 @@ export const Board = () => {
         setMyRole('X');
     };
 
-    // Tham gia phòng Online có sẵn (Người vào sau cầm quân O)
     const joinRoom = async () => {
         if (!roomId.trim()) return;
         const cleanId = roomId.trim().toUpperCase();
@@ -138,7 +141,6 @@ export const Board = () => {
     const handleClick = async (rowIndex: number, colIndex: number) => {
         if (winner || squares[rowIndex][colIndex]) return;
 
-        // Xử lý nếu đang chơi Offline (1 máy)
         if (mode === 'offline') {
             const nextSquares = squares.map((row, rIdx) => {
                 if (rIdx !== rowIndex) return row;
@@ -147,16 +149,16 @@ export const Board = () => {
                 );
             });
 
-            const newWinner = calculateWinner(nextSquares, rowIndex, colIndex);
+            const winResult = calculateWinner(nextSquares, rowIndex, colIndex);
             setSquares(nextSquares);
             setXIsNext(!xIsNext);
-            if (newWinner) {
-                setWinner(newWinner);
+            if (winResult) {
+                setWinner(winResult.winner);
+                setWinningLine(winResult.line);
             }
             return;
         }
 
-        // Xử lý nếu đang chơi Online (2 máy)
         if (mode === 'online' && joinedRoom) {
             const isMyTurn = (xIsNext && myRole === 'X') || (!xIsNext && myRole === 'O');
             if (!isMyTurn) return;
@@ -168,13 +170,14 @@ export const Board = () => {
                 );
             });
 
-            const newWinner = calculateWinner(nextSquares, rowIndex, colIndex);
+            const winResult = calculateWinner(nextSquares, rowIndex, colIndex);
 
             const roomRef = doc(db, 'rooms', joinedRoom);
             await updateDoc(roomRef, {
                 board: JSON.stringify(nextSquares),
                 xIsNext: !xIsNext,
-                winner: newWinner,
+                winner: winResult ? winResult.winner : null,
+                winningLine: JSON.stringify(winResult ? winResult.line : []),
             });
         }
     };
@@ -184,6 +187,7 @@ export const Board = () => {
             setSquares(createEmptyBoard());
             setXIsNext(true);
             setWinner(null);
+            setWinningLine([]);
             return;
         }
 
@@ -193,11 +197,11 @@ export const Board = () => {
                 board: JSON.stringify(createEmptyBoard()),
                 xIsNext: true,
                 winner: null,
+                winningLine: JSON.stringify([]),
             });
         }
     };
 
-    // Quay lại màn hình chọn chế độ
     const backToMenu = () => {
         setMode(null);
         setJoinedRoom(null);
@@ -206,9 +210,9 @@ export const Board = () => {
         setSquares(createEmptyBoard());
         setXIsNext(true);
         setWinner(null);
+        setWinningLine([]);
     };
 
-    // Màn hình chọn chế độ chơi ban đầu
     if (!mode || (mode === 'online' && !joinedRoom)) {
         return (
             <div className="container mt-4" style={{ maxWidth: 420 }}>
@@ -251,7 +255,6 @@ export const Board = () => {
         );
     }
 
-    // Màn hình đang chơi
     return (
         <div className="game-container p-2 p-md-3">
             <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 mb-md-3">
@@ -296,13 +299,19 @@ export const Board = () => {
             <div className="board-wrapper">
                 {squares.map((row, rowIndex) => (
                     <div key={rowIndex} className="board-row">
-                        {row.map((cell, colIndex) => (
-                            <Square
-                                key={colIndex}
-                                value={cell}
-                                onSquareClick={() => handleClick(rowIndex, colIndex)}
-                            />
-                        ))}
+                        {row.map((cell, colIndex) => {
+                            const isWinning = winningLine.some(
+                                ([r, c]) => r === rowIndex && c === colIndex
+                            );
+                            return (
+                                <Square
+                                    key={colIndex}
+                                    value={cell}
+                                    isWinning={isWinning}
+                                    onSquareClick={() => handleClick(rowIndex, colIndex)}
+                                />
+                            );
+                        })}
                     </div>
                 ))}
             </div>

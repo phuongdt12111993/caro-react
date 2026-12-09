@@ -1,15 +1,20 @@
 import { useMemo } from 'react';
-export interface SquareProps {
-    value: string | null,
+interface SquareProps {
+    value: string | null;
+    isWinning?: boolean;
     onSquareClick: () => void;
 }
 
-export const Square = ({ value, onSquareClick }: SquareProps) => {
+export const Square = ({ value, isWinning, onSquareClick }: SquareProps) => {
+    const colorClass = value === 'X' ? 'color-x' : value === 'O' ? 'color-o' : '';
+    const winClass = isWinning ? 'winning-square' : '';
 
-    const colorCss = useMemo(() => {
-        if (value === 'X') return 'color-x';
-        else if (value === 'O') return 'color-o';
-        return '';
-    });
-    return <button className={`square ${colorCss}`} onClick={onSquareClick}>{value}</button>;
+    return (
+        <button
+            className={`square ${colorClass} ${winClass}`}
+            onClick={onSquareClick}
+        >
+            {value}
+        </button>
+    );
 };
